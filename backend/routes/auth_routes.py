@@ -1,5 +1,7 @@
 """Auth routes: register, login, me."""
-from datetime import datetime
+from datetime import datetime, timedelta
+import hashlib
+import logging
 import secrets
 import uuid
 from fastapi import APIRouter, HTTPException, Depends, Body
@@ -9,6 +11,8 @@ from auth import hash_password, verify_password, create_access_token, get_curren
 from utils import doc_to_dict
 
 router = APIRouter(prefix='/auth', tags=['auth'])
+logger = logging.getLogger('ghp.auth')
+RESET_TTL_MINUTES = 60
 
 
 async def _adopt_guest_orders(user_id: str, email: str) -> int:
@@ -98,3 +102,47 @@ async def admin_reset_user_password(payload: dict = Body(...), _=Depends(require
         raise HTTPException(400, 'Password must be at least 8 characters')
     await db.users.update_one({'id': target['id']}, {'$set': {'password_hash': hash_password(new_pw)}})
     return {'ok': True, 'email': target['email'], 'temp_password': new_pw if generated else None}
+
+
+def _hash_token(raw: str) -> str:
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+@router.post('/forgot-password')
+async def forgot_password(payload: dict = Body(...)):
+    """Always 200 — never reveals whether the email exists."""
+    email = ((payload or {}).get('email') or '').strip().lower()
+    if not email:
+        raise HTTPException(400, 'Email required')
+    user = await db.users.find_one({'email': email})
+    if user:
+        recent = await db.password_reset_tokens.count_documents({'user_id': user['id'], 'created_at': {'$gte': datetime.utcnow() - timedelta(minutes=10)}})
+        if recent < 3:
+            raw = secrets.token_urlsafe(32)
+            await db.password_reset_tokens.insert_one({
+                'id': str(uuid.uuid4()), 'user_id': user['id'], 'token_hash': _hash_token(raw),
+                'expires_at': datetime.utcnow() + timedelta(minutes=RESET_TTL_MINUTES), 'used': False, 'created_at': datetime.utcnow(),
+            })
+            try:
+                from email_service import send_password_reset_email
+                await send_password_reset_email(user, raw, RESET_TTL_MINUTES)
+            except Exception as e:
+                logger.warning(f'password reset email failed for {email}: {e}')
+    return {'ok': True, 'message': 'If an account exists for that email, a reset link has been sent.'}
+
+
+@router.post('/reset-password')
+async def reset_password(payload: dict = Body(...)):
+    raw = ((payload or {}).get('token') or '').strip()
+    new_pw = (payload or {}).get('new_password') or ''
+    if not raw:
+        raise HTTPException(400, 'Reset link is invalid')
+    if len(new_pw) < 8:
+        raise HTTPException(400, 'Password must be at least 8 characters')
+    rec = await db.password_reset_tokens.find_one({'token_hash': _hash_token(raw), 'used': False})
+    if not rec or rec['expires_at'] < datetime.utcnow():
+        raise HTTPException(400, 'This reset link is invalid or has expired. Please request a new one.')
+    await db.users.update_one({'id': rec['user_id']}, {'$set': {'password_hash': hash_password(new_pw)}})
+    await db.password_reset_tokens.update_many({'user_id': rec['user_id'], 'used': False}, {'$set': {'used': True, 'used_at': datetime.utcnow()}})
+    user = await db.users.find_one({'id': rec['user_id']})
+    return {'ok': True, 'email': user['email'] if user else None}

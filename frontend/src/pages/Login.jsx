@@ -8,6 +8,7 @@ import { Button } from '../components/ui/button';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
 import { Loader2 } from 'lucide-react';
+import { formatApiErrorDetail } from '../lib/formatError';
 
 const Login = () => {
   const { login, register } = useAuth();
@@ -43,7 +44,7 @@ const Login = () => {
         navigate(returnTo || '/account');
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || err.message;
+      const msg = formatApiErrorDetail(err.response?.data?.detail) || err.message;
       toast({ title: mode === 'login' ? 'Login failed' : 'Registration failed', description: String(msg), variant: 'destructive' });
     } finally {
       setBusy(false);
@@ -63,7 +64,13 @@ const Login = () => {
             </div>
           )}
           <div><Label>Email</Label><Input required type="email" autoComplete="email" value={form.email} onChange={update('email')} className="mt-1" /></div>
-          <div><Label>Password</Label><Input required type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={update('password')} className="mt-1" /></div>
+          <div>
+            <div className="flex items-center justify-between">
+              <Label>Password</Label>
+              {mode === 'login' && <Link to="/forgot-password" className="text-xs text-sky-600 font-semibold hover:underline" data-testid="forgot-password-link">Forgotten password?</Link>}
+            </div>
+            <Input required type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={form.password} onChange={update('password')} className="mt-1" />
+          </div>
           <Button type="submit" disabled={busy} className="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold uppercase tracking-wider h-11">
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : (mode === 'login' ? 'Log In' : 'Create Account')}
           </Button>

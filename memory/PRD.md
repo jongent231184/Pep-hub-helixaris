@@ -187,3 +187,4 @@ Phased plan:
 - 2026-11-26: Coaching pay links confirmed on Niftipay (shared /paylink page); portal 'Pay by Card' wording, membership email copy, BankTrustBadges now card-scheme badges (Visa/MC/Amex/Apple/Google Pay).
 - 2026-11-26: WhatsApp share (components/WhatsAppShare.jsx) on pay-link success screen (admin+ambassador) and ambassador link rows; wa.me prefilled message with items/total/discount/link. Tested iteration 35.
 - 2026-11-26: Helixaris-branded images for the 3 new products added to /brands/helixaris/products and mirrored (init_helixaris.py picks them up by slug).
+- 2026-11-26: Self-service password reset in existing JWT auth: POST /api/auth/forgot-password + /reset-password (hashed single-use 60-min tokens, rate-limited), branded email, /forgot-password + /reset-password pages, 'Forgotten password?' link on login, formatApiErrorDetail helper. Admin fallback: existing /auth/admin/reset-user-password. Self-tested (API + UI).

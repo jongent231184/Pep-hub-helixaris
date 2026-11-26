@@ -18,6 +18,8 @@ import Checkout from './pages/Checkout';
 import OrderConfirmation from './pages/OrderConfirmation';
 import PayLinkPage from './pages/PayLinkPage';
 import Login from './pages/Login';
+import ForgotPassword from './pages/ForgotPassword';
+import ResetPassword from './pages/ResetPassword';
 import Account from './pages/Account';
 import Contact from './pages/Contact';
 import Bundles from './pages/Bundles';
@@ -182,6 +184,8 @@ function App() {
               <Route path="/pay/:orderId" element={<PayLinkPage />} />
               <Route path="/paylink/:orderId" element={<PayLinkPage />} />
               <Route path="/login" element={<Login />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/account" element={<Account />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/search" element={<Search />} />

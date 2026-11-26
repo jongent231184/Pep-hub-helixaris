@@ -1000,6 +1000,35 @@ async def send_refund_email(order: dict, amount: str, refunded_total: str, full:
         logger.error(f'refund email failed for {order_number}: {e}')
 
 
+# --------------------------------------------------------- PASSWORD RESET
+
+async def send_password_reset_email(user: dict, raw_token: str, ttl_minutes: int) -> None:
+    if not _init_resend():
+        raise RuntimeError('Email is not configured')
+    link = f"{_site_base()}/reset-password?token={raw_token}"
+    first = user.get('first_name') or 'there'
+    html = f"""
+    <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a">
+      <div style="border-bottom:3px solid #0ea5e9;padding-bottom:16px;margin-bottom:20px">
+        <p style="font-size:11px;letter-spacing:2px;color:#0284c7;font-weight:700;text-transform:uppercase;margin:0">{BUSINESS_NAME}</p>
+        <h1 style="font-size:22px;font-weight:900;margin:6px 0 0">Reset your password</h1>
+      </div>
+      <p style="font-size:14px;line-height:1.6">Hi {first},</p>
+      <p style="font-size:14px;line-height:1.6">We received a request to reset the password for your {BUSINESS_NAME} account ({user.get('email')}). Click the button below to choose a new one. The link is valid for <strong>{ttl_minutes} minutes</strong>.</p>
+      <p style="text-align:center;margin:26px 0">
+        <a href="{link}" style="display:inline-block;background:#0ea5e9;color:#fff;text-decoration:none;font-weight:700;padding:14px 28px;border-radius:6px;letter-spacing:1px;text-transform:uppercase;font-size:13px">Choose a new password</a>
+      </p>
+      <p style="font-size:12px;color:#64748b;line-height:1.6">If the button doesn't work, copy this link into your browser:<br><a href="{link}" style="color:#0284c7;word-break:break-all">{link}</a></p>
+      <p style="font-size:12px;color:#64748b;line-height:1.6;margin-top:18px">Didn't request this? You can ignore this email — your password won't change.</p>
+    </div>
+    """
+    res = await asyncio.to_thread(resend.Emails.send, {
+        'from': f'{BUSINESS_NAME} <{FROM_EMAIL}>', 'to': [user['email']],
+        'subject': f'Reset your {BUSINESS_NAME} password', 'html': html,
+    })
+    logger.info(f'password reset email sent to {user["email"]}: {res.get("id")}')
+
+
 # --------------------------------------------------------- CARD PAYMENTS LIVE
 
 async def send_card_live_email(order: dict) -> dict:
