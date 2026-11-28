@@ -53,6 +53,7 @@ const PayLinkPage = () => {
           country: o.shipping_address?.country || 'United Kingdom',
         }));
         if (o.payment_status === 'paid') setStep('paid');
+        else if (o.purpose === 'coaching_membership') setStep('payment');
       } catch (err) {
         setError(err.response?.status === 404 ? 'Pay link not found' : (err.response?.data?.detail || err.message));
       } finally {
@@ -187,6 +188,14 @@ const PayLinkPage = () => {
               </form>
             ) : (
               <div className="space-y-6">
+                {order.purpose === 'coaching_membership' ? (
+                  <div className="border rounded-lg p-5 bg-slate-50" data-testid="membership-summary-box">
+                    <p className="text-sm text-slate-700 mb-1">Coaching membership for:</p>
+                    <p className="font-semibold">{order.shipping_address.first_name} {order.shipping_address.last_name}</p>
+                    <p className="text-sm text-slate-600">{order.shipping_address.email}</p>
+                    <p className="text-xs text-slate-500 mt-2">Nothing is posted — your private client portal unlocks as soon as payment completes.</p>
+                  </div>
+                ) : (
                 <div className="border rounded-lg p-5">
                   <p className="text-sm text-slate-700 mb-1">Shipping to:</p>
                   <p className="font-semibold">{order.shipping_address.first_name} {order.shipping_address.last_name}</p>
@@ -200,6 +209,7 @@ const PayLinkPage = () => {
                     Edit details
                   </button>
                 </div>
+                )}
                 {settings?.payments_paused && (
                   <div className="border-2 border-amber-300 bg-amber-50 rounded-lg p-4 text-sm text-amber-900" data-testid="paylink-payments-paused">
                     <p className="font-bold uppercase text-xs tracking-widest mb-1">Payments temporarily paused</p>

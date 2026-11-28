@@ -240,6 +240,8 @@ class OrderOut(BaseModel):
     wallid_status: Optional[str] = None
     status: Literal['pending', 'processing', 'shipped', 'delivered', 'cancelled'] = 'pending'
     source: Optional[str] = None  # 'web' | 'paylink'
+    purpose: Optional[str] = None  # e.g. 'coaching_membership'
+    tier: Optional[str] = None
     notes: Optional[str] = ''
     invoice_resent_at: Optional[datetime] = None
     invoice_resend_count: Optional[int] = None

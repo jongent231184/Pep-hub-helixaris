@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import Layout from '../components/Layout';
 import SEO from '../components/SEO';
@@ -14,7 +14,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '../components/ui/select';
 import { useToast } from '../hooks/use-toast';
-import { Users, Scale, ClipboardList, Calculator, BookOpen, ShieldAlert, Loader2, CheckCircle2, Sparkles, Lock } from 'lucide-react';
+import { Users, Scale, ClipboardList, Calculator, BookOpen, ShieldAlert, Loader2, CheckCircle2, Sparkles, Lock, CreditCard } from 'lucide-react';
 import TierCards from '../components/coaching/TierCards';
 import Testimonials from '../components/coaching/Testimonials';
 import { Coaches } from '../lib/api';
@@ -36,10 +36,36 @@ const Coaching_ = () => {
   const [plans, setPlans] = useState([]);
   const [tier, setTier] = useState(null); // null = general query
   useEffect(() => { Coaches.plans().then(setPlans).catch(() => {}); }, []);
+  const [buying, setBuying] = useState(false);
   const selectTier = (t) => {
     setTier(t);
-    setTimeout(() => document.getElementById('coaching-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+    setTimeout(() => document.getElementById(t ? 'coaching-buy' : 'coaching-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   };
+
+  const buyNow = useCallback(async (t) => {
+    if (!t) return;
+    if (!user) {
+      navigate(`/login?returnTo=${encodeURIComponent(`/coaching?buy=${t}`)}`);
+      return;
+    }
+    setBuying(true);
+    try {
+      const r = await Coaches.membershipCheckout(t);
+      navigate(r.payment_link);
+    } catch (err) {
+      toast({ title: 'Could not start checkout', description: String(err.response?.data?.detail || err.message), variant: 'destructive' });
+      setBuying(false);
+    }
+  }, [user, navigate, toast]);
+
+  // Returning from login with ?buy=tier → go straight to payment.
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get('buy');
+    if (t && user && !authLoading && plans.some(p => p.tier === t)) {
+      setTier(t);
+      buyNow(t);
+    }
+  }, [location.search, user, authLoading, plans, buyNow]);
   const [form, setForm] = useState({
     first_name: '',
     last_name: '',
@@ -80,6 +106,40 @@ const Coaching_ = () => {
     }
   };
 
+  const tiersSection = plans.length > 0 ? (
+          <section className="mb-12" data-testid="coaching-tiers">
+            <div className="flex items-end justify-between gap-4 flex-wrap mb-6">
+              <div>
+                <h2 className="text-xs uppercase tracking-widest text-slate-500 font-bold">Choose your level</h2>
+                <p className="text-2xl md:text-3xl font-black text-slate-900 mt-1">Three monthly plans. Each builds on the last.</p>
+              </div>
+              <p className="text-xs text-slate-500 max-w-xs">Pay month by month by card — nothing stored, cancel any month. Your private client portal unlocks as soon as the first month is paid.</p>
+            </div>
+            <TierCards plans={plans} selected={tier} onSelect={selectTier} />
+            {tier && (
+              <div id="coaching-buy" className="mt-6 bg-slate-900 text-white rounded-xl p-5 md:p-6 flex flex-col md:flex-row md:items-center gap-4" data-testid="coaching-buy-panel">
+                <div className="flex-1">
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-sky-300 font-bold">Ready to start?</p>
+                  <p className="text-lg font-black mt-1">{plans.find(p => p.tier === tier)?.name} · £{Number(plans.find(p => p.tier === tier)?.price_monthly || 0).toFixed(2)} for your first month</p>
+                  <p className="text-sm text-slate-300 mt-1">Pay by card, Apple Pay or Google Pay. Your private portal unlocks instantly and your coach is notified. No auto-renew — you pay month by month.{!user && ' You\'ll be asked to log in or create a free account first.'}</p>
+                </div>
+                <div className="flex flex-col gap-2 shrink-0">
+                  <Button onClick={() => buyNow(tier)} disabled={buying} className="h-12 px-6 bg-sky-400 hover:bg-sky-300 text-slate-900 font-bold uppercase tracking-wider gap-2" data-testid="coaching-buy-now-btn">
+                    {buying ? <Loader2 className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}
+                    Buy now · £{Number(plans.find(p => p.tier === tier)?.price_monthly || 0).toFixed(0)}
+                  </Button>
+                  <button type="button" onClick={() => document.getElementById('coaching-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="text-xs text-slate-300 hover:text-white underline" data-testid="coaching-request-instead-btn">
+                    or send a request and chat first
+                  </button>
+                </div>
+              </div>
+            )}
+            <p className="text-sm text-slate-600 mt-5">
+              Not sure yet? <button type="button" onClick={() => selectTier(null)} className="text-sky-600 font-semibold hover:underline" data-testid="coaching-general-query-btn">Send James a question first</button> and pick a plan after he replies.
+            </p>
+          </section>
+  ) : null;
+
   return (
     <Layout>
       <SEO
@@ -98,6 +158,7 @@ const Coaching_ = () => {
              account keeps merchant underwriting reviews clean and blocks
              drive-by public exposure of the signup flow. */
           <>
+          <div className="mt-6">{tiersSection}</div>
           <section
             className="mt-6 max-w-xl mx-auto bg-white border-2 border-sky-100 rounded-xl p-8 md:p-10 text-center"
             data-testid="coaching-auth-gate"
@@ -110,7 +171,7 @@ const Coaching_ = () => {
             </h1>
             <p className="text-slate-600 mt-3 text-sm leading-relaxed">
               1-to-1 peer education is a private, account-holder service.
-              Sign in or create a free account to submit a coaching request — it takes about 30 seconds.
+              Sign in or create a free account to buy a plan or send a coaching request — it takes about 30 seconds.
             </p>
             <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
               <Button
@@ -153,22 +214,7 @@ const Coaching_ = () => {
           </p>
         </section>
 
-        {/* Tiers */}
-        {!submitted && plans.length > 0 && (
-          <section className="mb-12" data-testid="coaching-tiers">
-            <div className="flex items-end justify-between gap-4 flex-wrap mb-6">
-              <div>
-                <h2 className="text-xs uppercase tracking-widest text-slate-500 font-bold">Choose your level</h2>
-                <p className="text-2xl md:text-3xl font-black text-slate-900 mt-1">Three monthly plans. Each builds on the last.</p>
-              </div>
-              <p className="text-xs text-slate-500 max-w-xs">Billed monthly by pay link — no card stored, cancel any month. Your private client portal unlocks as soon as the first month is paid.</p>
-            </div>
-            <TierCards plans={plans} selected={tier} onSelect={selectTier} />
-            <p className="text-sm text-slate-600 mt-5">
-              Not sure yet? <button type="button" onClick={() => selectTier(null)} className="text-sky-600 font-semibold hover:underline" data-testid="coaching-general-query-btn">Send James a question first</button> and pick a plan after he replies.
-            </p>
-          </section>
-        )}
+        {!submitted && tiersSection}
         {!submitted && <Testimonials />}
         {submitted ? (
           <section className="max-w-2xl bg-white border-2 border-emerald-200 rounded-xl p-8 md:p-10" data-testid="coaching-success">
