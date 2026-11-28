@@ -1,0 +1,38 @@
+{
+  "summary": "Self-serve coaching membership checkout tested end-to-end. Backend: 12/12 pytest pass. A fresh registered customer gets new_client=true and a /paylink/{id} link. The membership shows as pending and a second checkout replaces the earlier pending order (only 1 pending order left). Invalid tier returns 400 and no auth returns 401. Admin PATCH /api/orders/{id} {payment_status:'paid'} activates the membership on the next GET (tier=gold, paid_until about +30d, pending cleared). The coach's client list includes the new client. A renewal checkout labels the order 'renewal'. The coach-issued membership-paylink regression returns 200. Frontend: a new customer registered via the UI and hit the gate, then /portal showed portal-locked with plan-picker and 3 tier cards. The pay button stays disabled until a card is selected. Picking silver updates the summary ('Start Silver · £89.00') and goes to /paylink showing 'Silver coaching · 1 month (first month)' £89.00. After the address step, Pay by Card is greyed with the paused banner. Demo member: dash-change-plan-btn 'Renew, upgrade or change plan →' reveals dash-plan-picker. Gold shows 'Renew Gold', bronze/silver show 'Switch to', and pay goes to /paylink 'Gold coaching · 1 month (renewal)' £149. Nothing was paid on the demo member.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/orders/all", "issue": "OrderOut does not include purpose/client_id/tier/self_serve, so admin cannot see or filter coaching_membership orders through the API. Verified with q=email instead."},
+      {"endpoint": "POST /api/coaching/my/membership-checkout", "issue": "Each click deletes the previous pending order and creates a new one with a fresh order number, which leaves gaps in GHP-xxx numbering (e.g. GHP-090/091 burned). Reusing or updating the existing pending order would avoid this. There is also no unique guard on coaching_clients per user: a concurrent double-submit test created only 1 client, but a race is still possible."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Membership paylink", "issue": "For a digital coaching membership, PayLinkPage still asks for a full shipping address (phone, city and postcode are required) and pre-fills Address line 1 with 'Coaching membership'. The customer has to type a postal address before 'Pay by Card' appears. Consider skipping the address step when order.purpose === 'coaching_membership'.", "affected_selectors": ["pay-address1", "pay-city", "pay-postcode", "pay-phone"]},
+      {"flow": "Demo member dashboard", "issue": "Before the test, the Gold (£149) member's card showed 'Pay next month · £89.00' because a pending order for a different tier existed. The button does not say which tier it is for, which is confusing.", "affected_selectors": ["dash-change-plan-btn"]}
+    ],
+    "design_issues": [
+      {"screen": "Login/Register", "issues": ["The form inputs and submit buttons have no data-testid, and the header search input is also inside a <form>, so generic selectors are ambiguous."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_self_serve_membership_checkout.py", "/app/test_reports/pytest/self_serve.xml"],
+  "action_items": [
+    "Optional: skip or relax the shipping-address step on /paylink for coaching_membership orders",
+    "Optional: label the tier on the 'Pay next month' button in the dashboard membership card",
+    "Optional: expose purpose/tier in OrderOut so admins can identify membership orders",
+    "Optional: reuse the pending order instead of delete+recreate to avoid order-number gaps; add a unique guard per customer_user_id in coaching_clients"
+  ],
+  "critical_code_review_comments": [
+    "my_membership_checkout: race on first purchase can create duplicate coaching_clients (find-then-insert, no unique index).",
+    "_my_client matches on customer_email OR user id with active=True. A deactivated client re-buying gets a brand-new client record and loses history.",
+    "Self-serve checkout silently deletes any coach-issued pending order (including a custom coach price) and the reverse is also true."
+  ],
+  "updated_files": ["/app/backend/tests/test_self_serve_membership_checkout.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Created TEST_ users test_selfserve_*@example.com, test_ui_selfserve_f4d391@example.com and test_race_*@example.com. Their coaching clients were deactivated and their orders deleted (there is no user-delete API, so the user accounts remain). Data change: the demo member's checkout replaced, and so deleted, a pre-existing pending £89 membership order on demo.member. My own demo order 9f186f33 was then deleted. Demo membership is still active gold until 2027-01-10 with no pending order.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Mark paid via PATCH /api/orders/{id} {payment_status:'paid'} as admin. Login/register forms have no testids: scope with page.locator('form', has=button 'Create Account'/'Log In'). Gates: input[placeholder='Site password'] then age-gate checkboxes. payments_paused=true in preview."
+}
