@@ -204,6 +204,7 @@ export const Coaches = {
   plans: () => api.get('/coaching/plans').then(r => r.data),
   adminSavePlans: (plans) => api.put('/coaching/admin/plans', plans).then(r => r.data),
   myMembership: () => api.get('/coaching/my/membership').then(r => r.data),
+  membershipCheckout: (tier) => api.post('/coaching/my/membership-checkout', { tier }).then(r => r.data),
   coachMembership: (clientId) => api.get(`/coaching/coach/clients/${clientId}/membership`).then(r => r.data),
   coachMembershipPaylink: (clientId, data) => api.post(`/coaching/coach/clients/${clientId}/membership-paylink`, data).then(r => r.data),
   coachAdjustMembership: (clientId, data) => api.patch(`/coaching/coach/clients/${clientId}/membership`, data).then(r => r.data),

@@ -1000,6 +1000,23 @@ async def send_refund_email(order: dict, amount: str, refunded_total: str, full:
         logger.error(f'refund email failed for {order_number}: {e}')
 
 
+# --------------------------------------------------------- SELF-SERVE COACHING SIGNUP (coach alert)
+
+async def send_coach_self_serve_signup_email(coach: dict, client: dict, plan: dict) -> None:
+    if not _init_resend() or not coach or not coach.get('email'):
+        return
+    html = f"""
+    <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a">
+      <p style="font-size:11px;letter-spacing:2px;color:#0284c7;font-weight:700;text-transform:uppercase;margin:0">{BUSINESS_NAME} coaching</p>
+      <h1 style="font-size:20px;font-weight:900;margin:6px 0 14px">New client chose a plan in the portal</h1>
+      <p style="font-size:14px;line-height:1.6"><strong>{client.get('customer_name') or client.get('customer_email')}</strong> ({client.get('customer_email')}) has selected the <strong>{plan.get('name')}</strong> plan (£{float(plan.get('price_monthly') or 0):.2f}/month) and has been assigned to you.</p>
+      <p style="font-size:14px;line-height:1.6">Their portal unlocks automatically once the card payment completes — you'll see them under <strong>Clients</strong> in your coach dashboard. Say hello and set up their first plan.</p>
+      <p style="text-align:center;margin:22px 0"><a href="{_site_base()}/coach" style="display:inline-block;background:#0ea5e9;color:#fff;text-decoration:none;font-weight:700;padding:12px 24px;border-radius:6px;font-size:13px;text-transform:uppercase;letter-spacing:1px">Open coach dashboard</a></p>
+    </div>
+    """
+    await asyncio.to_thread(resend.Emails.send, {'from': f'{BUSINESS_NAME} <{FROM_EMAIL}>', 'to': [coach['email']], 'subject': f"New coaching client: {client.get('customer_name') or client.get('customer_email')} ({plan.get('name')})", 'html': html})
+
+
 # --------------------------------------------------------- PASSWORD RESET
 
 async def send_password_reset_email(user: dict, raw_token: str, ttl_minutes: int) -> None:

@@ -251,6 +251,61 @@ async def coach_membership_paylink(client_id: str, payload: MembershipPaylinkIn,
             'payment_link': f"/paylink/{order['id']}", 'amount': price, 'tier': payload.tier}
 
 
+class MembershipCheckoutIn(BaseModel):
+    tier: str
+
+
+async def _default_coach() -> Optional[dict]:
+    settings = await db.settings.find_one({'_singleton': True}) or {}
+    if settings.get('default_coach_id'):
+        c = await db.users.find_one({'id': settings['default_coach_id'], 'role': 'coach'})
+        if c:
+            return c
+    return await db.users.find_one({'role': 'coach'}, sort=[('created_at', 1)])
+
+
+@router.post('/my/membership-checkout')
+async def my_membership_checkout(payload: MembershipCheckoutIn, user: dict = Depends(get_current_user)):
+    """Self-serve: a logged-in customer buys / renews / upgrades a coaching plan from the portal."""
+    plan = await get_plan(payload.tier)
+    if not plan:
+        raise HTTPException(400, 'Unknown plan')
+    price = float(plan['price_monthly'])
+    if price <= 0:
+        raise HTTPException(400, 'This plan is not available for purchase')
+    client = await _my_client(user)
+    created = False
+    if not client:
+        coach = await _default_coach()
+        if not coach:
+            raise HTTPException(400, 'Coaching is not available right now — please contact us.')
+        client = {
+            'id': str(uuid.uuid4()), 'coach_id': coach['id'], 'customer_user_id': user['id'],
+            'customer_email': (user.get('email') or '').lower(), 'customer_phone': user.get('phone', '') or '',
+            'customer_name': f"{user.get('first_name', '')} {user.get('last_name', '')}".strip(),
+            'request_id': None, 'area': '', 'tier': payload.tier, 'requested_tier': payload.tier,
+            'paid_until': None, 'active': True, 'self_serve': True, 'started_at': datetime.utcnow(),
+        }
+        await db.coaching_clients.insert_one(client)
+        created = True
+    pending = await _pending_membership_order(client['id'])
+    if pending:
+        await db.orders.delete_one({'id': pending['id']})
+    renewal = bool(client.get('paid_until'))
+    order = await _create_membership_order(client, client['coach_id'], payload.tier, price, renewal)
+    await db.orders.update_one({'id': order['id']}, {'$set': {'self_serve': True}})
+    await db.coaching_clients.update_one({'id': client['id']}, {'$set': {'requested_tier': payload.tier, 'tier': client.get('tier') or payload.tier}})
+    if created:
+        try:
+            from email_service import send_coach_self_serve_signup_email
+            coach = await db.users.find_one({'id': client['coach_id']})
+            asyncio.create_task(send_coach_self_serve_signup_email(coach, client, plan))
+        except Exception as e:
+            logger.warning(f'coach signup email failed: {e}')
+    return {'order_id': order['id'], 'order_number': order['order_number'], 'payment_link': f"/paylink/{order['id']}",
+            'amount': price, 'tier': payload.tier, 'new_client': created}
+
+
 class MembershipAdjustIn(BaseModel):
     tier: Optional[str] = None
     paid_until: Optional[datetime] = None

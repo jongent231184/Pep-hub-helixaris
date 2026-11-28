@@ -5,6 +5,7 @@ import { Coaches } from '../../lib/api';
 import { CertificateList } from '../../components/coaching/PhotosAndCertificates';
 import BRAND from '../../config/brand';
 import { TierBadge } from '../../components/coaching/TierCards';
+import PlanPicker from '../../components/coaching/PlanPicker';
 import { CalendarCheck, ClipboardList, MessageSquare, TrendingUp, ArrowRight, Lock, CheckCircle2, Megaphone, MessageSquareHeart } from 'lucide-react';
 
 export const PortalHeader = ({ title, sub }) => (
@@ -39,8 +40,9 @@ export const LockedModule = ({ name, plans, tier }) => {
 };
 
 const PortalDashboard = () => {
-  const { membership: m, has, src, base, coachView } = useContext(PortalContext);
+  const { membership: m, plans = [], has, src, base, coachView } = useContext(PortalContext);
   const [proto, setProto] = useState(null);
+  const [showPlans, setShowPlans] = useState(false);
   const [checkins, setCheckins] = useState([]);
   const [broadcasts, setBroadcasts] = useState([]);
   const [certs, setCerts] = useState([]);
@@ -124,10 +126,19 @@ const PortalDashboard = () => {
           <div className="flex items-center gap-3"><TierBadge tier={m.tier} /><span className="text-sm text-slate-700">{m.plan?.name} · £{Number(m.plan?.price_monthly || 0).toFixed(0)}/month</span></div>
           <p className="text-sm text-slate-600 mt-3">Paid until <strong>{m.paid_until ? new Date(m.paid_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) : '—'}</strong> ({m.days_left} days left). We email your next pay link a few days before — nothing is taken automatically.</p>
           {m.pending_order && <Link to={m.pending_order.payment_link} className="mt-4 inline-block text-sm font-bold text-[#0b1528] px-4 py-2 rounded-lg" style={{ backgroundColor: BRAND.accent }} data-testid="dash-pay-renewal">Pay next month · £{m.pending_order.amount.toFixed(2)}</Link>}
+          <button type="button" onClick={() => setShowPlans(v => !v)} className="mt-4 ml-0 block text-sm font-semibold text-sky-700 hover:underline" data-testid="dash-change-plan-btn">
+            {showPlans ? 'Hide plans' : 'Renew, upgrade or change plan →'}
+          </button>
           {proto?.next_review_date && <p className="text-sm text-slate-600 mt-3" data-testid="next-review-date">Next plan review: <strong>{new Date(proto.next_review_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</strong></p>}
           {proto?.notes && <div className="mt-4 p-3 bg-slate-50 border rounded-lg text-xs text-slate-700 whitespace-pre-wrap" data-testid="coach-notes"><p className="text-[10px] uppercase tracking-widest font-bold text-slate-500 mb-1">Coach notes</p>{proto.notes}</div>}
         </Card>
       </div>
+      {showPlans && (
+        <Card title="Renew or change your plan" className="mt-4" testId="dash-plan-picker">
+          <p className="text-sm text-slate-600 mb-4">Paying adds one month on top of your current paid-until date. Choosing a different level switches your plan from that payment.</p>
+          <PlanPicker plans={plans} currentTier={m.tier} initial={m.tier} />
+        </Card>
+      )}
       {certs.length > 0 && (
         <Card title="Your certificate" className="mt-4" testId="certificate-card">
           <p className="text-sm text-slate-600 mb-3">Congratulations — your coach has issued your completion certificate. Open it, save it, and if you'd like, tick "Show on Wall of Wins" to share it with fellow members inside the portal (you can untick any time).</p>

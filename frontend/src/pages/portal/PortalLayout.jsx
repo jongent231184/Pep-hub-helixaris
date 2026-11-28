@@ -4,6 +4,7 @@ import { Coaches } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import BRAND from '../../config/brand';
 import { TierBadge } from '../../components/coaching/TierCards';
+import PlanPicker from '../../components/coaching/PlanPicker';
 import { LayoutDashboard, ClipboardList, CalendarCheck, TrendingUp, MessageSquare, BookOpen, Lock, Loader2, ArrowLeft, Menu, X, Eye, Trophy, MessageSquareHeart } from 'lucide-react';
 
 export const PortalContext = React.createContext(null);
@@ -77,7 +78,7 @@ const PortalLayout = () => {
 
   if (loading || busy) return <div className="min-h-screen grid place-items-center bg-[#0b1528]"><Loader2 className="h-8 w-8 animate-spin" style={{ color: BRAND.accent }} /></div>;
 
-  if (!coachView && !m?.active) return <PortalLocked m={m} />;
+  if (!coachView && !m?.active) return <PortalLocked m={m} plans={plans} />;
   if (coachView && !m) return <div className="min-h-screen grid place-items-center text-slate-600">Client not found. <Link to="/coach/clients" className="ml-2 text-sky-600">Back</Link></div>;
 
   // Coach sees exactly what the client sees: locked modules when inactive or not in tier.
@@ -143,25 +144,31 @@ const PortalLayout = () => {
   );
 };
 
-const PortalLocked = ({ m }) => {
+const PortalLocked = ({ m, plans }) => {
   const pending = m?.pending_order;
   return (
-    <div className="min-h-screen bg-[#0b1528] text-white grid place-items-center p-6" data-testid="portal-locked">
-      <div className="max-w-md w-full bg-white/5 border border-white/10 rounded-2xl p-8 text-center">
-        <div className="h-14 w-14 mx-auto rounded-full grid place-items-center" style={{ backgroundColor: BRAND.accent }}><Lock className="h-6 w-6 text-[#0b1528]" /></div>
-        <h1 className="text-2xl font-black mt-5">Your portal is {m?.paid_until ? 'paused' : 'not active yet'}</h1>
-        <p className="text-sm text-slate-300 mt-3">
-          {pending
-            ? `Pay this month's ${pending.tier || ''} membership (£${pending.amount.toFixed(2)}) and the portal unlocks straight away.`
-            : m?.client_id
-              ? 'Your coach will send your monthly pay link shortly. You will receive it by email and it will appear here.'
-              : 'Choose a coaching plan to get started.'}
-        </p>
-        <div className="mt-6 flex flex-col gap-3">
-          {pending && <Link to={pending.payment_link} className="font-bold uppercase tracking-wider text-sm py-3 rounded-lg text-[#0b1528]" style={{ backgroundColor: BRAND.accent }} data-testid="portal-pay-btn">Pay £{pending.amount.toFixed(2)} now</Link>}
-          {!m?.client_id && <Link to="/coaching" className="font-bold uppercase tracking-wider text-sm py-3 rounded-lg text-[#0b1528]" style={{ backgroundColor: BRAND.accent }} data-testid="portal-choose-plan-btn">View plans</Link>}
-          <Link to="/account" className="text-sm text-slate-300 hover:text-white">Back to my account</Link>
+    <div className="min-h-screen bg-[#0b1528] text-white p-6 md:p-10" data-testid="portal-locked">
+      <div className="max-w-5xl mx-auto">
+        <div className="text-center max-w-xl mx-auto">
+          <div className="h-14 w-14 mx-auto rounded-full grid place-items-center" style={{ backgroundColor: BRAND.accent }}><Lock className="h-6 w-6 text-[#0b1528]" /></div>
+          <h1 className="text-2xl md:text-3xl font-black mt-5">Your portal is {m?.paid_until ? 'paused' : 'not active yet'}</h1>
+          <p className="text-sm text-slate-300 mt-3">
+            {pending
+              ? `Pay this month's ${pending.tier || ''} membership (£${pending.amount.toFixed(2)}) and the portal unlocks straight away — or pick a different plan below.`
+              : 'Choose a plan below and pay by card. Your portal unlocks the moment payment completes and your coach is notified.'}
+          </p>
+          {pending && (
+            <Link to={pending.payment_link} className="mt-5 inline-block font-bold uppercase tracking-wider text-sm px-6 py-3 rounded-lg text-[#0b1528]" style={{ backgroundColor: BRAND.accent }} data-testid="portal-pay-btn">Pay £{pending.amount.toFixed(2)} now</Link>
+          )}
         </div>
+        {plans.length > 0 && (
+          <div className="mt-10 bg-white text-slate-900 rounded-2xl p-5 md:p-8">
+            <p className="text-[11px] uppercase tracking-[0.25em] text-slate-500 font-bold">Three monthly plans · each builds on the last</p>
+            <h2 className="text-xl font-black mt-1 mb-6">Pick your coaching level</h2>
+            <PlanPicker plans={plans} currentTier={m?.paid_until ? m?.tier : null} initial={pending?.tier || m?.tier || null} />
+          </div>
+        )}
+        <p className="text-center mt-8"><Link to="/account" className="text-sm text-slate-300 hover:text-white">Back to my account</Link></p>
       </div>
     </div>
   );
