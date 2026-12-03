@@ -370,7 +370,7 @@ const AdminOrders = () => {
                         size="icon"
                         onClick={() => handleResendInvoice(o)}
                         disabled={resendingId === o.id || !hasEmail(o)}
-                        title={o.payment_status !== 'paid' ? 'Email invoice with bank-transfer details' : 'Email a copy of the invoice'}
+                        title={o.payment_status !== 'paid' ? 'Email payment reminder — invoice + secure "Pay now by card" link' : 'Email a copy of the paid invoice'}
                         data-testid={`resend-invoice-${o.order_number}`}
                         className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 h-8 w-8"
                       >

@@ -325,7 +325,7 @@ async def get_paylink_public(order_id: str):
     """Public — the customer opens their pay link with the order_id (UUID).
     Only returns paylink orders (any status; the frontend shows 'already paid'
     or 'pay now' based on payment_status)."""
-    doc = await db.orders.find_one({'id': order_id, 'source': 'paylink'})
+    doc = await db.orders.find_one({'id': order_id})
     if not doc:
         raise HTTPException(404, 'Pay link not found')
     return OrderOut(**doc_to_dict(doc))

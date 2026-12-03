@@ -243,6 +243,12 @@ def build_invoice_pdf(order: dict, settings: Optional[dict] = None) -> bytes:
     elems.append(Spacer(1, 8 * mm))
 
     bank = settings or {}
+    if order.get('payment_status') != 'paid' and not bank.get('bank_account_number'):
+        elems.append(Paragraph('<b>HOW TO PAY</b>', body))
+        elems.append(Spacer(1, 2 * mm))
+        elems.append(Paragraph(f"Pay securely online by Visa, Mastercard, American Express, Apple Pay or Google Pay: "
+                               f"<a href='{_site_base()}/pay/{order.get('id', '')}' color='#0284c7'>{_site_base()}/pay/{order.get('id', '')}</a>", body))
+        elems.append(Spacer(1, 6 * mm))
     if order.get('payment_status') != 'paid' and bank.get('bank_account_number'):
         elems.append(Paragraph('<b>PAY BY BANK TRANSFER</b>', body))
         elems.append(Spacer(1, 2 * mm))
@@ -615,10 +621,14 @@ async def send_invoice_email(order: dict, settings: Optional[dict] = None, note:
         extra = _bank_details_html(order, settings)
     elif unpaid:
         mode = 'unpaid'
-        subject = f'Your invoice for order {order_number}'
-        heading = 'Your invoice'
-        intro = f'Here is a fresh copy of the invoice for order <strong>{order_number}</strong>, which is still awaiting payment.'
-        extra = ''
+        subject = f'Complete your order {order_number} — pay securely by card'
+        heading = 'Your order is waiting for payment'
+        intro = (f'Your order <strong>{order_number}</strong> is reserved but still awaiting payment. '
+                 'You can complete it in under a minute with Visa, Mastercard, American Express, Apple Pay or Google Pay — '
+                 'card details are entered on our payment partner\'s secure 3-D Secure page and are never stored by us.')
+        pay_url = f"{_site_base()}/pay/{order.get('id')}"
+        extra = (f'<p style="text-align:center;margin:8px 0 22px"><a href="{pay_url}" style="display:inline-block;background:#0f172a;color:#fff;text-decoration:none;font-weight:700;padding:14px 30px;border-radius:6px;letter-spacing:1px;text-transform:uppercase;font-size:13px">Pay £{float(order.get("total") or 0):.2f} now</a></p>'
+                 f'<p style="font-size:12px;color:#64748b;text-align:center;margin:0 0 18px">Or copy this link into your browser: <a href="{pay_url}" style="color:#0284c7;word-break:break-all">{pay_url}</a></p>')
     else:
         mode = 'paid'
         subject = f'Your invoice for order {order_number}'
