@@ -335,7 +335,7 @@ async def get_paylink_public(order_id: str):
 async def set_paylink_address(order_id: str, payload: PaylinkAddress):
     """Public — customer sets their shipping address before paying. Only
     allowed while the order is still pending."""
-    doc = await db.orders.find_one({'id': order_id, 'source': 'paylink'})
+    doc = await db.orders.find_one({'id': order_id})
     if not doc:
         raise HTTPException(404, 'Pay link not found')
     if doc.get('payment_status') == 'paid':
@@ -346,7 +346,7 @@ async def set_paylink_address(order_id: str, payload: PaylinkAddress):
         await record_hit(blocked, addr, channel='paylink')
         raise HTTPException(403, blocked_message(blocked))
     res = await db.orders.find_one_and_update(
-        {'id': order_id, 'source': 'paylink', 'payment_status': {'$ne': 'paid'}},
+        {'id': order_id, 'payment_status': {'$ne': 'paid'}},
         {'$set': {
             'shipping_address': payload.model_dump(),
             'updated_at': datetime.utcnow(),

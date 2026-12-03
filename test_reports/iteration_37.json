@@ -1,0 +1,34 @@
+{
+  "summary": "Tested the invoice-email / pay-by-card reminder fix. Tooltips on unpaid and paid orders are correct. Resend-invoice gives mode 'unpaid' with no bank details, 'bank_transfer' with bank details and 'paid' for paid orders; the backend log shows 'invoice re-sent for GHP-041 (unpaid)'. GET /api/orders/pay/{id} now returns web-checkout orders (unknown id gives 404). The PDF shows HOW TO PAY with the /pay/{id} link when no bank details are set. One CRITICAL bug: on /pay/{id} for a web-checkout order, the Continue button calls PUT /api/orders/pay/{id}/address, which still only accepts source='paylink'. It returns 404 'Pay link not found', the customer sees the toast 'Could not save details', and the payment step is never reached. So the emailed 'Pay £X now' link is a dead end for every web order that has a shipping step.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "PUT /api/orders/pay/{order_id}/address", "issue": "Both find_one ({'id', 'source':'paylink'}) and find_one_and_update still filter on source='paylink'. Web-checkout orders (no source) get 404 'Pay link not found'. GET /pay/{id} was opened up to all orders but this endpoint was not.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "email_service._site_base", "issue": "The pay link in the email and PDF is https://ghp-health.com/pay/{id} (production) even when sent from preview. Expected if intended; just be aware that preview order ids do not exist in the production database."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "/pay/{id} for a web-checkout order: Continue to payment", "issue": "The backend returns 404, the toast 'Could not save details – Pay link not found' appears, and the customer stays on the address step. The 'Pay by Card' step cannot be reached.", "affected_selectors": ["[data-testid='pay-continue-btn']", "[data-testid='paylink-niftipay-pay-btn']"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_invoice_reminder_pay_any_order.py", "/app/test_reports/pytest/invoice_reminder.xml"],
+  "action_items": [
+    "In routes/order_routes.py set_paylink_address: remove the 'source': 'paylink' filter from both queries (keep the payment_status != 'paid' guard and the blocklist check) so web-checkout orders can save or confirm the address and reach the payment step from the emailed /pay/{id} link.",
+    "Also update the get_paylink_public docstring, which still says 'Only returns paylink orders'."
+  ],
+  "critical_code_review_comments": [
+    "PUT /api/settings replaces the whole Settings model. Any client sending a partial or public-GET payload would wipe fields such as site_password. Tests must use GET /api/settings/admin as the base (done here).",
+    "The traceback in backend.err.log is only the harmless passlib/bcrypt '__about__' version warning; there is no traceback from the resend flow."
+  ],
+  "updated_files": ["/app/backend/tests/test_invoice_reminder_pay_any_order.py"],
+  "success_rate": {"backend": "89% (8/9)", "frontend": "75% (tooltips OK, /pay page loads with prefilled address, /paylink regression OK; Continue to the payment step FAILS for web orders)"},
+  "seed_data_creation": "None. Settings bank_account_number was cleared temporarily and restored to '12345678'. A mongoexport diff confirmed only updated_at changed. Real emails were sent only to jongent@hotmail.co.uk (owner) for GHP-041 (unpaid and bank_transfer) and GHP-043 (paid). GHP-041 gained invoice_resent_at and invoice_resend_count (+2), and GHP-043 gained the same fields (+1).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login: go to /login, enter the site password (input[placeholder='Site password']) preview2026, tick both checkboxes in the age-gate dialog, click 'Enter site', then use the form that has the 'Log In' button. Web pending order: GHP-041 id 0aeb69a7-0a2b-4cfd-be80-e890b886db09 (owner email; safe to resend). Paid: GHP-043 e79de5fe-.... Paylink: GHP-067 0c4f11cb-... (coaching membership, so it skips the address step). The settings backup is at /tmp/settings_backup.json. Rerun test_invoice_reminder_pay_any_order.py; test_web_order_address_put_same_values should pass after the fix.",
+  "rca of the issue": "Repro: open /pay/0aeb69a7-0a2b-4cfd-be80-e890b886db09 and click Continue. PUT /api/orders/pay/{id}/address returns 404. Root cause: order_routes.set_paylink_address still has 'source': 'paylink' in its find_one and find_one_and_update filters. Fix: drop the source filter from both."
+}
